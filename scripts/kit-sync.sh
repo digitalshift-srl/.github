@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Copy the kit-owned parts of Site Kit into existing client repos, so older sites get the latest skills and tools
-# (/site-new and the step skills, scripts/start/ with the old-URL and Google listing tools, npm run live-check).
+# (/site-new and the step skills, scripts/start/ with the old-URL and Google listing tools, npm run live-check,
+# the go-live tool with /site-golive and npm run golive).
 # Not copied, because each site's version has diverged: scripts/qa.mjs, Base.astro and the business block in
-# site.config.ts. Port those by hand at launch (Site Kit GUIDE §6).
+# site.config.ts. Port those by hand at launch (Site Kit GUIDE §6). The two launch-check lines the go-live tool
+# needs are patched in qa.mjs when the repo still has the kit's original wording.
 # Site files (pages, styles, content, site/*.md, workflows) are never touched.
 #
 #   scripts/kit-sync.sh REPO [REPO…]   e.g. lexlab studio-legale-pellegrini   (folders in ~/Developer)
@@ -52,6 +54,30 @@ for r in "${repos[@]}"; do
   # The live check only reads site.url and public/_redirects, so it works on any site.
   [[ -f "$KIT/scripts/live-check.mjs" ]] && cp "$KIT/scripts/live-check.mjs" "$dst/scripts/live-check.mjs"
   find "$dst/scripts/start" -name __pycache__ -prune -exec rm -rf {} +
+  # Go-live tool (Site Kit GUIDE §4). Its tests stay in the kit: they read the kit's own wrangler.jsonc and site.config.ts.
+  if [[ -f "$KIT/scripts/golive.mjs" ]]; then
+    mkdir -p "$dst/scripts/lib" "$dst/.claude/skills"
+    cp "$KIT/scripts/golive.mjs" "$dst/scripts/golive.mjs"
+    cp "$KIT/scripts/lib/golive.mjs" "$KIT/scripts/lib/search.mjs" "$dst/scripts/lib/"
+    rm -rf "$dst/.claude/skills/site-golive"; cp -R "$KIT/.claude/skills/site-golive" "$dst/.claude/skills/site-golive"
+    # launch-check: the thank-you page may stay noindex; the domain is a warning until `golive attach`.
+    [[ -f "$dst/scripts/qa.mjs" ]] && node - "$dst/scripts/qa.mjs" "$KIT/scripts/qa.mjs" <<'EOF'
+const fs = require('fs'), [dst, kit] = process.argv.slice(2);
+let s = fs.readFileSync(dst, 'utf8');
+const k = fs.readFileSync(kit, 'utf8'), line = (re) => k.match(re)?.[0];
+const fixes = [
+  [/^  if \(launch && noindex\) fail\(page, 'still noindex'\);$/m, /^  \/\/ Pages kept out of search on purpose[^\n]*\n.*\n  if \(launch && noindex && !kept\)[^\n]*$/m, 'thank-you page noindex'],
+  [/^  if \(!\/"custom_domain"\\s\*:\\s\*true\/\.test\(w\)\) fail\([^\n]*$/m, /^  if \(!\/"custom_domain".*golive -- attach[^\n]*$/m, 'domain check'],
+];
+for (const [old, now, what] of fixes) {
+  const want = line(now);
+  if (!want || now.test(s)) continue;
+  if (old.test(s)) { s = s.replace(old, want); console.log(`  qa.mjs: ${what} patched`); }
+  else console.log(`  qa.mjs: ${what} not found, port by hand from Site Kit (GUIDE §4)`);
+}
+fs.writeFileSync(dst, s);
+EOF
+  fi
 
   # 2. package.json scripts + playwright-core, settings allow-list: add what's missing, keep the site's own values.
   node - "$dst" "$KIT" <<'EOF'
@@ -61,6 +87,7 @@ const pkg = read(`${dst}/package.json`), kpkg = read(`${kit}/package.json`);
 pkg.scripts ??= {};
 pkg.scripts['live-shots'] ??= kpkg.scripts['live-shots'];
 if (kpkg.scripts['live-check']) pkg.scripts['live-check'] ??= kpkg.scripts['live-check'];
+if (kpkg.scripts.golive) pkg.scripts.golive ??= kpkg.scripts.golive;
 pkg.devDependencies ??= {};
 pkg.devDependencies['playwright-core'] ??= kpkg.devDependencies['playwright-core'];
 fs.writeFileSync(`${dst}/package.json`, JSON.stringify(pkg, null, 2) + '\n');
@@ -70,6 +97,10 @@ if (fs.existsSync(sp)) {
   s.permissions ??= {}; s.permissions.allow ??= [];
   for (const rule of k.permissions.allow.filter((r) => /live-shots|scripts\/start/.test(r)))
     if (!s.permissions.allow.includes(rule)) s.permissions.allow.push(rule);
+  // The go-live tool changes Cloudflare and the repo's secrets: the kit asks before each run, so do the client repos.
+  s.permissions.ask ??= [];
+  for (const rule of (k.permissions.ask ?? []).filter((r) => /golive/.test(r)))
+    if (!s.permissions.ask.includes(rule)) s.permissions.ask.push(rule);
   fs.writeFileSync(sp, JSON.stringify(s, null, 2) + '\n');
 }
 EOF
@@ -82,11 +113,11 @@ dst, kit = sys.argv[1], sys.argv[2]
 new = next(l for l in open(kit) if 'Start every new site with `/site-new`' in l)
 t = open(dst).read()
 t2 = re.sub(r'^.*(Work through the steps in order:|Start every new site with `/site-new`).*\n', new, t, count=1, flags=re.M)
-if t2 == t: print('  CLAUDE.md: step line not found, add by hand:', new.strip()[:80])
+if t2 == t and new not in t: print('  CLAUDE.md: step line not found, add by hand:', new.strip()[:80])
 open(dst, 'w').write(t2)
 EOF
   git -C "$dst" add -A
   git -C "$dst" status -s | sed 's/^/  /'
 done
 echo
-echo "Review each worktree in $WT, then commit (chore(kit): sync skills, start scripts and live check from Site Kit) and open a PR."
+echo "Review each worktree in $WT, then commit (chore(kit): sync skills, start scripts, live check and go-live tool from Site Kit) and open a PR."

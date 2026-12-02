@@ -50,7 +50,7 @@ The person must already be a member of the org, or it stops and says so.
 
 ## Keep older client repos up to date
 
-Each client repo is a copy of Site Kit from the day it was created, so later kit improvements (skills, start scripts) don't reach it by themselves. `scripts/kit-sync.sh` copies the kit-owned parts into existing repos: `/site-new` and the step skills, `scripts/start/`, the `live-shots` command and permissions, and the `CLAUDE.md` step line. Site files (pages, styles, content, `site/*.md`, workflows) are never touched. Repos older than the kit's a11y/setup tools keep their own step skills and only get `/site-new`.
+Each client repo is a copy of Site Kit from the day it was created, so later kit improvements (skills, start scripts) don't reach it by themselves. `scripts/kit-sync.sh` copies the kit-owned parts into existing repos: `/site-new` and the step skills, `scripts/start/`, the `live-shots` command and permissions, the go-live tool (`npm run golive`, `/site-golive`, and the two launch-check lines it needs when the repo's `qa.mjs` still has the kit's wording), and the `CLAUDE.md` step line. Site files (pages, styles, content, `site/*.md`, workflows) are never touched. Repos older than the kit's a11y/setup tools keep their own step skills and only get `/site-new`.
 
 ```sh
 git -C ~/Developer/site-kit pull                     # the source is site-kit as it is on disk
