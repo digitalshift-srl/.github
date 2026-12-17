@@ -59,6 +59,8 @@ on:
         required: false
       ZOHO_REFRESH_TOKEN:
         required: false
+      PAYPAL_CLIENT_SECRET:
+        required: false
       SG_SSH_KEY:
         required: false
       SG_HOST:
@@ -157,6 +159,7 @@ jobs:
           ZOHO_CLIENT_ID: ${{ secrets.ZOHO_CLIENT_ID }}
           ZOHO_CLIENT_SECRET: ${{ secrets.ZOHO_CLIENT_SECRET }}
           ZOHO_REFRESH_TOKEN: ${{ secrets.ZOHO_REFRESH_TOKEN }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           set -euo pipefail
@@ -169,7 +172,7 @@ jobs:
           secrets_args=()
           if grep -q '"main"' wrangler.jsonc; then
             install -m 600 /dev/null "$RUNNER_TEMP/secrets.json"
-            jq -n 'env | {RESEND_API_KEY, TURNSTILE_SECRET_KEY, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN, SLACK_WEBHOOK_URL}
+            jq -n 'env | {RESEND_API_KEY, TURNSTILE_SECRET_KEY, ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_REFRESH_TOKEN, SLACK_WEBHOOK_URL, PAYPAL_CLIENT_SECRET}
               | with_entries(select(.value != null and .value != ""))' > "$RUNNER_TEMP/secrets.json"
             secrets_args=(--secrets-file "$RUNNER_TEMP/secrets.json")
             trap 'rm -f "$RUNNER_TEMP/secrets.json"' EXIT
