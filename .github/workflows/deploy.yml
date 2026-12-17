@@ -207,7 +207,10 @@ jobs:
             rsync -az --chmod=F600 -e "$ssh_cmd" "$RUNNER_TEMP/form-secrets.php" "$SG_USER@$SG_HOST:$SG_PATH/form-secrets.php"
           fi
 
+      # SiteGround keeps no history, so this copy is the rollback. Cloudflare keeps every version
+      # itself (wrangler rollback), so its sites don't store one here.
       - name: Keep this release for rollback
+        if: inputs.target == 'siteground'
         uses: actions/upload-artifact@v7
         with:
           name: release-${{ github.sha }}
