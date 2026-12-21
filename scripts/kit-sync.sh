@@ -54,6 +54,11 @@ for r in "${repos[@]}"; do
   # The live check only reads site.url and public/_redirects, so it works on any site.
   [[ -f "$KIT/scripts/live-check.mjs" ]] && cp "$KIT/scripts/live-check.mjs" "$dst/scripts/live-check.mjs"
   find "$dst/scripts/start" -name __pycache__ -prune -exec rm -rf {} +
+  # Which kit this site was last synced to (read by people and by kit-doctor's report).
+  printf '{\n  "kit": "%s",\n  "date": "%s",\n  "note": "Site Kit commit this repo was last synced to by scripts/kit-sync.sh"\n}\n' \
+    "$(git -C "$KIT" rev-parse --short HEAD)" "$(git -C "$KIT" log -1 --format=%cs)" > "$dst/kit.json"
+  # Drift the copy can't fix (form, SEO, analytics): reported here, ported by hand.
+  node "$(dirname "$0")/kit-doctor.mjs" "$dst" || true
   # Go-live tool (Site Kit GUIDE §4). Its tests stay in the kit: they read the kit's own wrangler.jsonc and site.config.ts.
   if [[ -f "$KIT/scripts/golive.mjs" ]]; then
     mkdir -p "$dst/scripts/lib" "$dst/.claude/skills"

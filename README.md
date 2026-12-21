@@ -59,6 +59,21 @@ scripts/kit-sync.sh --all                            # or: scripts/kit-sync.sh l
 
 Each repo gets a worktree in `~/Developer/wt/<repo>-kit-sync` on branch `chore/kit-sync` (your own checkout is left alone). Review, commit `chore(kit): sync …` and open a PR from there.
 
+## What Site Kit has retired (kit doctor)
+
+The Site Kit is the only reference for how a site works. `scripts/retired.json` lists what the kit has dropped or replaced (Resend, the form without the outbox, cookieless-only analytics, hand-written business JSON-LD, ProfessionalService, missing kit tools), with the date, the kit PR and what to use instead. `scripts/kit-doctor.mjs` checks a site against it:
+
+```
+node scripts/kit-doctor.mjs ~/Developer/<site>     # one site
+node scripts/kit-doctor.mjs --all                  # every digitalshift-srl site, as on GitHub's main branch
+```
+
+- **On every PR:** `ci.yml` runs it and shows each finding as a warning on the PR. It never fails the build.
+- **In Claude Code:** a SessionStart hook (claude-setup) runs it in the site you open and gives Claude the list, so it flags those parts instead of building on them.
+- **kit-sync** writes `kit.json` (the kit commit the repo was synced to) and prints what it can't fix by copying.
+
+When the kit replaces something, add a row to `retired.json` in the same change: never delete one.
+
 ## Decisions (2026-11-10)
 
 - **GitHub Free** for now. Nothing on Free blocks a merge into `main` of a private repo, so `deploy.yml` checks approval before deploying (research §11.1). Upgrade to Team when the hard merge rule is needed; the stubs don't change.
