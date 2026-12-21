@@ -119,6 +119,12 @@ new = next(l for l in open(kit) if 'Start every new site with `/site-new`' in l)
 t = open(dst).read()
 t2 = re.sub(r'^.*(Work through the steps in order:|Start every new site with `/site-new`).*\n', new, t, count=1, flags=re.M)
 if t2 == t and new not in t: print('  CLAUDE.md: step line not found, add by hand:', new.strip()[:80])
+# The "Site Kit is the reference" rule (kit CLAUDE.md, first rule): add it when missing.
+ref = next((l for l in open(kit) if l.startswith('- Site Kit is the reference')), None)
+if ref and ref not in t2:
+    t3 = t2.replace('Rules:\n', 'Rules:\n' + ref, 1)
+    if t3 == t2: print('  CLAUDE.md: no "Rules:" line, add by hand:', ref.strip()[:80])
+    t2 = t3
 open(dst, 'w').write(t2)
 EOF
   git -C "$dst" add -A
