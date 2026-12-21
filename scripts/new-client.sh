@@ -9,7 +9,7 @@
 #   scripts/new-client.sh set REPO NAME       save the clipboard as a secret of one repo only (e.g. TURNSTILE_SECRET_KEY)
 #   scripts/new-client.sh zoho REPO [ACCOUNTS] connect a site to Zoho CRM: Self Client ID, secret and code → tested keys
 #
-# NAME is one of: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLAUDE_CODE_OAUTH_TOKEN SLACK_WEBHOOK_URL RESEND_API_KEY
+# NAME is one of: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLAUDE_CODE_OAUTH_TOKEN SLACK_WEBHOOK_URL
 # (shared by all sites). Per-site secrets go through `set`: TURNSTILE_SECRET_KEY, ZOHO_* (CRM), SG_* (SiteGround).
 # SiteGround clients also need SG_SSH_KEY, SG_HOST, SG_USER, SG_PATH, plus hosting/target: siteground.
 set -euo pipefail
@@ -17,8 +17,8 @@ set -euo pipefail
 ORG=digitalshift-srl
 TEMPLATE=$ORG/site-kit
 SERVICE=digitalshift-ci
-SECRETS=(CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLAUDE_CODE_OAUTH_TOKEN SLACK_WEBHOOK_URL RESEND_API_KEY)
-OPTIONAL=(RESEND_API_KEY) # contact form e-mail; a site can start without it and get it later with `sync`
+SECRETS=(CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLAUDE_CODE_OAUTH_TOKEN SLACK_WEBHOOK_URL)
+OPTIONAL=() # none: form e-mail goes through Cloudflare Email Sending (EMAIL binding), no key
 GIT_NAME=${GIT_NAME:-Andrea}
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -33,7 +33,6 @@ check_value() { # NAME VALUE → exit 0 if plausible
     CLOUDFLARE_ACCOUNT_ID) [[ "$v" =~ ^[0-9a-f]{32}$ ]] ;;
     CLAUDE_CODE_OAUTH_TOKEN) [[ "$v" == sk-ant-* && ${#v} -gt 40 ]] ;;
     SLACK_WEBHOOK_URL) [[ "$v" == https://hooks.slack.com/services/* ]] ;;
-    RESEND_API_KEY) [[ "$v" == re_* && ${#v} -gt 20 ]] ;;
     TURNSTILE_SECRET_KEY) [[ "$v" =~ ^0x[0-9A-Za-z_-]{20,}$ ]] ;;
     ZOHO_CLIENT_ID) [[ "$v" =~ ^1000\.[A-Z0-9]{20,}$ ]] ;;
     ZOHO_CLIENT_SECRET|ZOHO_REFRESH_TOKEN) [[ ${#v} -gt 20 ]] ;;
@@ -129,7 +128,7 @@ cmd_create() {
   gh repo view "$ORG/$repo" >/dev/null 2>&1 && die "$ORG/$repo already exists"
   [[ -e "$dir" ]] && die "$dir already exists"
   local missing=0 n; for n in "${SECRETS[@]}"; do
-    [[ " ${OPTIONAL[*]} " == *" $n "* ]] && continue
+    [[ " ${OPTIONAL[*]:-} " == *" $n "* ]] && continue
     kc_get "$n" >/dev/null || missing=1
   done
   [[ $missing == 0 ]] || { cmd_status; die "store the missing secrets first"; }
