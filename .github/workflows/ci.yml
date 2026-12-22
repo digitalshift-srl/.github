@@ -98,11 +98,15 @@ jobs:
         if: ${{ !cancelled() && steps.built.outputs.built == 'true' && hashFiles('scripts/a11y.mjs') != '' }}
         run: npm run a11y
 
+      # Capped: a site that accepts the connection and never answers (superbill.it, 2026-12-22) hung lychee
+      # past the job's 20 minutes and failed the PR, though this check only reports.
       - name: External links (report only)
         if: ${{ !cancelled() && steps.built.outputs.built == 'true' }}
+        timeout-minutes: 5
+        continue-on-error: true
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --scheme https --scheme http --max-retries 2 'dist/**/*.html'
+          args: --no-progress --scheme https --scheme http --max-retries 1 --timeout 15 'dist/**/*.html'
           fail: false
 
       - name: Lighthouse
