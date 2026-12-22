@@ -49,7 +49,7 @@ on:
         required: false
       CLOUDFLARE_ACCOUNT_ID:
         required: false
-      RESEND_API_KEY:
+      RESEND_API_KEY: # retired 2026-11-19 (scripts/retired.json); kept only so andreagriffini-it, which still passes it, doesn't break
         required: false
       TURNSTILE_SECRET_KEY:
         required: false

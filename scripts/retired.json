@@ -1,0 +1,61 @@
+{
+  "_about": "What Site Kit dropped or replaced, and how to spot it in a site. scripts/kit-doctor.mjs reads this. Add a row whenever the kit replaces something; never delete one. Dates and PRs are the Site Kit change that replaced it.",
+  "retired": [
+    {
+      "id": "resend",
+      "since": "2026-11-19",
+      "kitPr": "site-kit#22",
+      "what": "E-mail sent through Resend (api.resend.com, RESEND_API_KEY)",
+      "use": "Cloudflare Email Sending through the EMAIL binding, with the save-first outbox (Site Kit worker/contact.ts + worker/outbox.ts, GUIDE §5)",
+      "detect": { "files": ["worker"], "pattern": "api\\.resend\\.com|RESEND_API_KEY" }
+    },
+    {
+      "id": "form-without-outbox",
+      "since": "2026-11-19",
+      "kitPr": "site-kit#22",
+      "what": "Contact form without the outbox: a failed e-mail is lost, nothing is retried",
+      "use": "The kit's form: worker/outbox.ts (D1 in the EU), retries by cron, FormGuard (GUIDE §5)",
+      "detect": { "exists": "worker/contact.ts", "missing": "worker/outbox.ts" }
+    },
+    {
+      "id": "cookieless-only-analytics",
+      "since": "2026-11-19",
+      "kitPr": "site-kit#23",
+      "what": "Analytics without GA4 (Cloudflare Web Analytics only, or no analytics.ga4Id in site.config.ts)",
+      "use": "GA4 with the built-in cookie banner and Consent Mode (analytics.ga4Id); at launch `npm run golive -- search --create-ga4`",
+      "detect": { "files": ["src/site.config.ts"], "absent": "ga4Id\\s*:" }
+    },
+    {
+      "id": "plausible-umami",
+      "since": "2026-11-19",
+      "kitPr": "site-kit#23",
+      "what": "Plausible or Umami analytics",
+      "use": "GA4 with the built-in cookie banner (analytics.ga4Id)",
+      "detect": { "files": ["src"], "pattern": "plausible\\.io|umami\\.(is|js)|data-website-id" }
+    },
+    {
+      "id": "no-business-schema",
+      "since": "2026-11-20",
+      "kitPr": "site-kit#24",
+      "what": "No business structured data from config (hand-written JSON-LD or none)",
+      "use": "business + searchEngines in site.config.ts, src/schema.ts, the business line in Base.astro, the SEO checks in scripts/qa.mjs (GUIDE §6, \"Older sites\")",
+      "detect": { "missing": "src/schema.ts" }
+    },
+    {
+      "id": "professional-service",
+      "since": "2026-11-20",
+      "kitPr": "site-kit#24",
+      "what": "schema.org ProfessionalService (deprecated) or FAQPage markup",
+      "use": "The most specific type in business.type (AccountingService, LegalService…); questions stay on the page without FAQPage markup",
+      "detect": { "files": ["src"], "pattern": "['\"]ProfessionalService['\"]|['\"]FAQPage['\"]" }
+    },
+    {
+      "id": "missing-kit-tools",
+      "since": "2026-12-02",
+      "kitPr": "site-kit#30",
+      "what": "Kit tools missing: go-live tool, live check or accessibility check",
+      "use": "scripts/kit-sync.sh <repo> in digitalshift-srl/.github, then a PR",
+      "detect": { "missingAny": ["scripts/golive.mjs", "scripts/live-check.mjs", "scripts/a11y.mjs"] }
+    }
+  ]
+}

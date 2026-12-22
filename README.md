@@ -24,7 +24,6 @@ scripts/new-client.sh store CLOUDFLARE_API_TOKEN      # checked live with Cloudf
 scripts/new-client.sh store CLOUDFLARE_ACCOUNT_ID
 scripts/new-client.sh store CLAUDE_CODE_OAUTH_TOKEN
 scripts/new-client.sh store SLACK_WEBHOOK_URL
-scripts/new-client.sh store RESEND_API_KEY            # contact forms on Cloudflare
 scripts/new-client.sh status
 
 # each new client: private repo from Site Kit, squash-only, labels, secrets, cloned to ~/Developer/<name>
@@ -58,6 +57,21 @@ scripts/kit-sync.sh --all                            # or: scripts/kit-sync.sh l
 ```
 
 Each repo gets a worktree in `~/Developer/wt/<repo>-kit-sync` on branch `chore/kit-sync` (your own checkout is left alone). Review, commit `chore(kit): sync …` and open a PR from there.
+
+## What Site Kit has retired (kit doctor)
+
+The Site Kit is the only reference for how a site works. `scripts/retired.json` lists what the kit has dropped or replaced (Resend, the form without the outbox, cookieless-only analytics, hand-written business JSON-LD, ProfessionalService, missing kit tools), with the date, the kit PR and what to use instead. `scripts/kit-doctor.mjs` checks a site against it:
+
+```
+node scripts/kit-doctor.mjs ~/Developer/<site>     # one site
+node scripts/kit-doctor.mjs --all                  # every digitalshift-srl site, as on GitHub's main branch
+```
+
+- **On every PR:** `ci.yml` runs it and shows each finding as a warning on the PR. It never fails the build.
+- **In Claude Code:** a SessionStart hook (claude-setup) runs it in the site you open and gives Claude the list, so it flags those parts instead of building on them.
+- **kit-sync** writes `kit.json` (the kit commit the repo was synced to) and prints what it can't fix by copying.
+
+When the kit replaces something, add a row to `retired.json` in the same change: never delete one.
 
 ## Decisions (2026-11-10)
 
@@ -99,7 +113,7 @@ Every step below creates or changes something outside this laptop. Claude does e
 **8. Slack.** Create the channel `#site-reviews` and an incoming webhook, and save it as the secret `SLACK_WEBHOOK_URL`. Optional: the GitHub Slack app for review notifications.
 
 **8b. Contact forms.** Site Kit's form works on both hosts (`hosting` in `src/site.config.ts`, matching `target:` in `deploy.yml`).
-- Cloudflare: a Worker (`worker/`) sends through [Resend](https://resend.com) (free: 3,000 emails/month, 100/day, 3 domains). Verify one DigitalShift sending subdomain in Resend (DNS records on `send.digitalshift.info`) and send every client's form from it, with the visitor as Reply-To. Save the API key once: `new-client.sh store RESEND_API_KEY`. CI uploads it to each Worker with every preview and deploy.
+- Cloudflare: the Worker (`worker/`) sends through Cloudflare Email Sending (the `EMAIL` binding, locked to `form.to`) from the client's own domain, after saving each message in a D1 outbox in the EU and retrying by cron (Site Kit GUIDE §5). No API key. Resend was retired on 2026-11-19 (`scripts/retired.json`).
 - SiteGround: `form.php` uses SiteGround's own mail, from a mailbox on the client's domain.
 - Both: one Cloudflare Turnstile widget per site (free, 20 widgets per account, 10 hostnames each). Add the client's domain and `digitalshift-srl.workers.dev` (previews), put the site key in `form.turnstileSiteKey`, and the secret with `new-client.sh set <repo> TURNSTILE_SECRET_KEY`. CI uploads it to the Worker, or writes `form-secrets.php` next to `form.php` on SiteGround (never in git or in the release artifact).
 

@@ -61,6 +61,15 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
+
+      - name: Kit doctor (Site Kit drift, warnings only)
+        continue-on-error: true
+        run: |
+          base=https://raw.githubusercontent.com/digitalshift-srl/.github/main/scripts
+          mkdir -p /tmp/kit-doctor
+          curl -sSfL "$base/kit-doctor.mjs" -o /tmp/kit-doctor/kit-doctor.mjs
+          curl -sSfL "$base/retired.json" -o /tmp/kit-doctor/retired.json
+          node /tmp/kit-doctor/kit-doctor.mjs --github .
       - run: npm ci
 
       - name: Tests
