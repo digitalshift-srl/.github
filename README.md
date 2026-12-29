@@ -37,6 +37,8 @@ scripts/new-client.sh set casabella TURNSTILE_SECRET_KEY
 scripts/new-client.sh set casabella SG_SSH_KEY         # SiteGround sites: also SG_HOST, SG_USER, SG_PATH
 ```
 
+Personal projects use the same kit and script with your own accounts: put `ORG=<your GitHub login>` in front of any command. Keys then live in the Keychain service `<login>-ci`, and `create` passes each secret to these workflows by name (`secrets: inherit` only works inside our org). Improvements to skills or tools still go to `site-kit` or here, never only in the personal repo.
+
 ## A partner's Mac in one line
 
 `scripts/setup-mac.sh` is public on purpose (this repo is public) and holds no secrets. It installs Homebrew and the GitHub CLI, logs in to GitHub, then downloads the private `claude-setup` repo and runs its `bootstrap.sh`:
