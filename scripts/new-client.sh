@@ -11,12 +11,17 @@
 #
 # NAME is one of: CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLAUDE_CODE_OAUTH_TOKEN SLACK_WEBHOOK_URL
 # (shared by all sites). Per-site secrets go through `set`: TURNSTILE_SECRET_KEY, ZOHO_* (CRM), SG_* (SiteGround).
+# Personal projects: ORG=<your login> uses the same kit and workflows with your own accounts. Its keys live in
+# the Keychain service "<login>-ci" (or SERVICE=…), missing ones only warn, and create wires the repo for it.
+#   ORG=andreagriffini scripts/new-client.sh store CLOUDFLARE_API_TOKEN
+#   ORG=andreagriffini scripts/new-client.sh create my-site
 # SiteGround clients also need SG_SSH_KEY, SG_HOST, SG_USER, SG_PATH, plus hosting/target: siteground.
 set -euo pipefail
 
-ORG=digitalshift-srl
-TEMPLATE=$ORG/site-kit
-SERVICE=digitalshift-ci
+KIT_ORG=digitalshift-srl
+ORG=${ORG:-$KIT_ORG}
+TEMPLATE=$KIT_ORG/site-kit
+if [[ "$ORG" == "$KIT_ORG" ]]; then SERVICE=${SERVICE:-digitalshift-ci}; else SERVICE=${SERVICE:-$ORG-ci}; fi
 SECRETS=(CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLAUDE_CODE_OAUTH_TOKEN SLACK_WEBHOOK_URL)
 OPTIONAL=() # none: form e-mail goes through Cloudflare Email Sending (EMAIL binding), no key
 GIT_NAME=${GIT_NAME:-Andrea}
@@ -48,7 +53,7 @@ cmd_store() {
   [[ -n "$v" ]] || die "clipboard is empty"
   check_value "$name" "$v" || die "the clipboard doesn't look like a valid $name (nothing saved)"
   # -U updates an existing item. The value is briefly visible to `ps` on this Mac only.
-  security add-generic-password -U -s "$SERVICE" -a "$name" -l "DigitalShift CI: $name" -w "$v"
+  security add-generic-password -U -s "$SERVICE" -a "$name" -l "$SERVICE: $name" -w "$v"
   info "$name saved in the Keychain."
 }
 
@@ -94,8 +99,9 @@ cmd_zoho() { # REPO [ACCOUNTS]: swaps the Self Client code for a refresh token, 
 }
 
 cmd_status() {
+  local n pre=""; [[ "$ORG" == "$KIT_ORG" ]] || pre="ORG=$ORG "
   for n in "${SECRETS[@]}"; do
-    if kc_get "$n" >/dev/null; then echo "  ✓ $n"; else echo "  ✗ $n   (scripts/new-client.sh store $n)"; fi
+    if kc_get "$n" >/dev/null; then echo "  ✓ $n"; else echo "  ✗ $n   (${pre}scripts/new-client.sh store $n)"; fi
   done
 }
 
@@ -122,6 +128,32 @@ settings_and_labels() { # REPO
   info "$repo: labels admin-bypass, dependencies, needs-review"
 }
 
+# `secrets: inherit` doesn't cross from another account into our workflows, so list each secret by name:
+# exactly the ones the called workflow declares (an undeclared one is an error). Left uncommitted, to review.
+wire_personal() { # DIR
+  local dir=$1 wf="$(cd "$(dirname "$0")/.." && pwd)/.github/workflows"
+  python3 -I - "$dir" "$wf" "$ORG" <<'PY'
+import re, sys, pathlib
+repo, wf, org = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+def declared(name):
+    call = re.split(r'^(?:jobs|permissions|concurrency):', (wf / name).read_text(), maxsplit=1, flags=re.M)[0]
+    block = re.search(r'^    secrets:\n((?:      .*\n)+)', call, re.M)
+    return [n for n, note in re.findall(r'^      ([A-Z_]+):(.*)$', block.group(1), re.M) if 'retired' not in note]
+for f in sorted((repo / '.github/workflows').glob('*.yml')):
+    out, called = [], None
+    for line in f.read_text().splitlines():
+        m = re.search(r'uses: digitalshift-srl/\.github/\.github/workflows/([\w-]+\.yml)@', line)
+        called = m.group(1) if m else called
+        if line.strip() == 'secrets: inherit':
+            out += ['    secrets:'] + ['      %s: ${{ secrets.%s }}' % (n, n) for n in declared(called)]
+        else:
+            out.append(line)
+    f.write_text('\n'.join(out) + '\n')
+(repo / '.github/CODEOWNERS').write_text('# Personal repo: no org teams here, so the owner is the code owner.\n* @%s\n' % org)
+PY
+  info "workflows and CODEOWNERS wired for $ORG (uncommitted: review and commit)"
+}
+
 cmd_create() {
   local repo=${1:-} dir=${2:-$HOME/Developer/${1:-}}
   [[ "$repo" =~ ^[a-z0-9][a-z0-9-]{1,49}$ ]] || die "REPO: lowercase letters, digits and dashes, max 50 (it becomes the Worker name)"
@@ -131,9 +163,14 @@ cmd_create() {
     [[ " ${OPTIONAL[*]:-} " == *" $n "* ]] && continue
     kc_get "$n" >/dev/null || missing=1
   done
-  [[ $missing == 0 ]] || { cmd_status; die "store the missing secrets first"; }
+  if [[ $missing == 1 ]]; then
+    cmd_status
+    [[ "$ORG" != "$KIT_ORG" ]] || die "store the missing secrets first"
+    info "missing secrets skip their CI step until you store them and run: ORG=$ORG scripts/new-client.sh sync $repo"
+  fi
 
-  gh repo create "$ORG/$repo" --private --template "$TEMPLATE" --description "Client site ($repo)" >/dev/null
+  local desc="Client site ($repo)"; [[ "$ORG" == "$KIT_ORG" ]] || desc="$repo"
+  gh repo create "$ORG/$repo" --private --template "$TEMPLATE" --description "$desc" >/dev/null
   info "created $ORG/$repo from $TEMPLATE"
   for _ in $(seq 1 30); do gh api "repos/$ORG/$repo/commits" --jq length >/dev/null 2>&1 && break; sleep 2; done
   settings_and_labels "$repo"
@@ -142,6 +179,7 @@ cmd_create() {
   git -C "$dir" config user.name "$GIT_NAME"
   git -C "$dir" config user.email "$(gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
   info "cloned to $dir"
+  [[ "$ORG" == "$KIT_ORG" ]] || wire_personal "$dir"
   cat <<EOF
 
 Done. Next:
